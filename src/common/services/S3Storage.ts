@@ -24,6 +24,7 @@ export class S3Storage implements FileStorage {
             Bucket: config.get<string>("s3.bucket"),
             Key: data.filename,
             Body: data.fileData,
+            ContentType: data.contentType,
         };
 
         await this.client.send(new PutObjectCommand(objectParams));

@@ -1,6 +1,7 @@
 export interface FileData {
     filename: string;
     fileData: Buffer | Uint8Array;
+    contentType?: string;
 }
 
 export interface FileStorage {

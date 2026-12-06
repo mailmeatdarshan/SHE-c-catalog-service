@@ -91,6 +91,7 @@ export class ProductController {
         await this.storage.upload({
             filename: imageName,
             fileData: image.data,
+            contentType: image.mimetype,
         });
 
         const product = this.buildProductPayload(req.body, imageName);
@@ -139,6 +140,7 @@ export class ProductController {
             await this.storage.upload({
                 filename: newImageName,
                 fileData: image.data,
+                contentType: image.mimetype,
             });
         }
 
