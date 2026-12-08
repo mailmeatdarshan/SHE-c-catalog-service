@@ -1,4 +1,5 @@
 import { NextFunction, Request, Response } from "express";
+import config from "config";
 import { validationResult } from "express-validator";
 import createHttpError from "http-errors";
 import mongoose from "mongoose";
@@ -15,12 +16,14 @@ import {
     Filter,
 } from "./product-types";
 import { FileStorage } from "../common/types/storage";
+import { MessageProducerBroker } from "../config/kafka";
 
 export class ProductController {
     constructor(
         private productService: ProductService,
         private logger: Logger,
         private storage: FileStorage,
+        private broker: MessageProducerBroker,
     ) {}
 
     private buildProductPayload(
@@ -73,6 +76,30 @@ export class ProductController {
         }
     }
 
+    /** Publish product pricing/metadata events to the configured Kafka topic. */
+    private async publishProductEvent(
+        eventType: "PRODUCT_CREATE" | "PRODUCT_UPDATE",
+        productData: {
+            _id: unknown;
+            priceConfiguration: ProductPriceConfiguration;
+        },
+    ) {
+        const topic = config.has("kafka.topic")
+            ? config.get<string>("kafka.topic")
+            : "product";
+
+        await this.broker.sendMessage(
+            topic,
+            JSON.stringify({
+                event_type: eventType,
+                data: {
+                    id: productData._id,
+                    priceConfiguration: productData.priceConfiguration,
+                },
+            }),
+        );
+    }
+
     create = async (
         req: CreateProductRequest,
         res: Response,
@@ -98,6 +125,12 @@ export class ProductController {
 
         try {
             const newProduct = await this.productService.createProduct(product);
+
+            await this.publishProductEvent("PRODUCT_CREATE", {
+                _id: newProduct._id,
+                priceConfiguration: newProduct.priceConfiguration,
+            });
+
             return res.status(201).json({ id: newProduct._id });
         } catch (error: unknown) {
             await this.safeDeleteImage(imageName, "create rollback");
@@ -168,6 +201,11 @@ export class ProductController {
             if (newImageName) {
                 await this.safeDeleteImage(oldImage, "old image cleanup");
             }
+
+            await this.publishProductEvent("PRODUCT_UPDATE", {
+                _id: updatedProduct._id,
+                priceConfiguration: updatedProduct.priceConfiguration,
+            });
 
             return res.json({ id: updatedProduct._id });
         } catch (error: unknown) {

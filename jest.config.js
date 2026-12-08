@@ -7,4 +7,7 @@ module.exports = {
     collectCoverage: true,
     coverageProvider: "v8",
     collectCoverageFrom: ["src/**/*.ts", "!tests/**", "!**/node_modules/**"],
+    moduleNameMapper: {
+        "^config$": "<rootDir>/tests/mocks/config.ts",
+    },
 };

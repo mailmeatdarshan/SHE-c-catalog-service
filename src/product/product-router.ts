@@ -6,6 +6,7 @@ import authenticate from "../common/middlewares/authenticate";
 import { canAccess } from "../common/middlewares/canAccess";
 import { Roles } from "../common/constants";
 import { S3Storage } from "../common/services/S3Storage";
+import { createMessageProducerBroker } from "../common/factories/brokerFactory";
 import logger from "../config/logger";
 import { ProductController } from "./product-controller";
 import { ProductService } from "./product-service";
@@ -19,10 +20,12 @@ const router = express.Router();
 
 const productService = new ProductService();
 const s3Storage = new S3Storage();
+const broker = createMessageProducerBroker();
 const productController = new ProductController(
     productService,
     logger,
     s3Storage,
+    broker,
 );
 
 const uploadMiddleware = fileUpload({
