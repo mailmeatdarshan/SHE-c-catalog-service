@@ -78,10 +78,11 @@ export class ProductController {
 
     /** Publish product pricing/metadata events to the configured Kafka topic. */
     private async publishProductEvent(
-        eventType: "PRODUCT_CREATE" | "PRODUCT_UPDATE",
+        eventType: "PRODUCT_CREATE" | "PRODUCT_UPDATE" | "PRODUCT_DELETE",
         productData: {
             _id: unknown;
-            priceConfiguration: ProductPriceConfiguration;
+            name?: string;
+            priceConfiguration?: ProductPriceConfiguration;
         },
     ) {
         const topic = config.has("kafka.topic")
@@ -94,7 +95,10 @@ export class ProductController {
                 event_type: eventType,
                 data: {
                     id: productData._id,
-                    priceConfiguration: productData.priceConfiguration,
+                    ...(productData.name ? { name: productData.name } : {}),
+                    ...(productData.priceConfiguration
+                        ? { priceConfiguration: productData.priceConfiguration }
+                        : {}),
                 },
             }),
         );
@@ -128,6 +132,7 @@ export class ProductController {
 
             await this.publishProductEvent("PRODUCT_CREATE", {
                 _id: newProduct._id,
+                name: newProduct.name,
                 priceConfiguration: newProduct.priceConfiguration,
             });
 
@@ -204,6 +209,7 @@ export class ProductController {
 
             await this.publishProductEvent("PRODUCT_UPDATE", {
                 _id: updatedProduct._id,
+                name: updatedProduct.name,
                 priceConfiguration: updatedProduct.priceConfiguration,
             });
 
@@ -315,6 +321,10 @@ export class ProductController {
         }
 
         await this.safeDeleteImage(deletedProduct.image, "product delete");
+
+        await this.publishProductEvent("PRODUCT_DELETE", {
+            _id: deletedProduct._id,
+        });
 
         return res.json({ id: deletedProduct._id });
     };
