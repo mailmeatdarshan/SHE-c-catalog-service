@@ -7,15 +7,21 @@ import categoryRouter from "./category/category-router";
 import productRouter from "./product/product-router";
 
 const app = express();
+app.disable("x-powered-by");
 
 const ALLOWED_DOMAINS = [
-    config.get("frontend.clientUI"),
-    config.get("frontend.adminUI"),
-];
+    config.has("frontend.clientUI")
+        ? config.get<string>("frontend.clientUI")
+        : "http://localhost:3000",
+    config.has("frontend.adminUI")
+        ? config.get<string>("frontend.adminUI")
+        : "http://localhost:5173",
+].filter(Boolean);
 
 app.use(
     cors({
-        origin: ALLOWED_DOMAINS as string[],
+        origin: ALLOWED_DOMAINS,
+        credentials: true,
     }),
 );
 app.use(express.json());
