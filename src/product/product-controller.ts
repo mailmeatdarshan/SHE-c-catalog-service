@@ -76,6 +76,23 @@ export class ProductController {
         }
     }
 
+    private serializePriceConfiguration(
+        priceConfig: ProductPriceConfiguration,
+    ): ProductPriceConfiguration {
+        const serialized: ProductPriceConfiguration = {};
+        for (const [key, group] of Object.entries(priceConfig)) {
+            if (!group || typeof group !== "object") continue;
+            serialized[key] = {
+                priceType: group.priceType,
+                availableOptions:
+                    group.availableOptions instanceof Map
+                        ? Object.fromEntries(group.availableOptions)
+                        : { ...group.availableOptions },
+            };
+        }
+        return serialized;
+    }
+
     /** Publish product pricing/metadata events to the configured Kafka topic. */
     private async publishProductEvent(
         eventType: "PRODUCT_CREATE" | "PRODUCT_UPDATE" | "PRODUCT_DELETE",
@@ -89,6 +106,10 @@ export class ProductController {
             ? config.get<string>("kafka.topic")
             : "product";
 
+        const serializedPriceConfig = productData.priceConfiguration
+            ? this.serializePriceConfiguration(productData.priceConfiguration)
+            : undefined;
+
         await this.broker.sendMessage(
             topic,
             JSON.stringify({
@@ -96,8 +117,8 @@ export class ProductController {
                 data: {
                     id: productData._id,
                     ...(productData.name ? { name: productData.name } : {}),
-                    ...(productData.priceConfiguration
-                        ? { priceConfiguration: productData.priceConfiguration }
+                    ...(serializedPriceConfig
+                        ? { priceConfiguration: serializedPriceConfig }
                         : {}),
                 },
             }),

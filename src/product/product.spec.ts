@@ -1,5 +1,6 @@
 import request from "supertest";
 import app from "../app";
+import { ProductController } from "./product-controller";
 import { ProductService } from "./product-service";
 import { S3Storage } from "../common/services/S3Storage";
 
@@ -159,6 +160,67 @@ describe("Product Endpoints", () => {
             expect(response.statusCode).toBe(200);
             expect(response.body).toEqual({ id: productId });
             expect(mockS3Instance.delete).toHaveBeenCalledWith("img-uuid-3");
+        });
+    });
+
+    describe("Kafka event serialization", () => {
+        it("should serialize Map availableOptions as plain object in PRODUCT_CREATE event", async () => {
+            const sendMessage = jest.fn().mockResolvedValue(undefined);
+            const createProduct = jest.fn().mockResolvedValue({
+                _id: "64b1f8f9e123456789abcdef",
+                name: "Sedacryl Class A Coat",
+                priceConfiguration: {
+                    Size: {
+                        priceType: "base",
+                        availableOptions: new Map([["4L Tin", 1840]]),
+                    },
+                },
+            });
+
+            const controller = new ProductController(
+                { createProduct } as unknown as ProductService,
+                { info: jest.fn(), error: jest.fn() } as never,
+                { upload: jest.fn().mockResolvedValue(undefined) } as never,
+                { sendMessage } as never,
+            );
+
+            const req = {
+                body: {
+                    name: "Sedacryl Class A Coat",
+                    description: "Topcoat",
+                    categoryId: "64b1f8f9e123456789abcde0",
+                    isPublish: "true",
+                    priceConfiguration: JSON.stringify({
+                        Size: {
+                            priceType: "base",
+                            availableOptions: { "4L Tin": 1840 },
+                        },
+                    }),
+                    attributes: JSON.stringify([]),
+                },
+                files: {
+                    image: {
+                        data: Buffer.from("img"),
+                        mimetype: "image/jpeg",
+                    },
+                },
+            };
+            const res = {
+                status: jest.fn().mockReturnThis(),
+                json: jest.fn(),
+            };
+
+            await controller.create(req as never, res as never, jest.fn());
+
+            expect(sendMessage).toHaveBeenCalledTimes(1);
+            const payload = JSON.parse(sendMessage.mock.calls[0][1] as string);
+            expect(payload.event_type).toBe("PRODUCT_CREATE");
+            expect(payload.data.priceConfiguration).toEqual({
+                Size: {
+                    priceType: "base",
+                    availableOptions: { "4L Tin": 1840 },
+                },
+            });
         });
     });
 });
