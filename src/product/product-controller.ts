@@ -80,14 +80,36 @@ export class ProductController {
         priceConfig: ProductPriceConfiguration,
     ): ProductPriceConfiguration {
         const serialized: ProductPriceConfiguration = {};
-        for (const [key, group] of Object.entries(priceConfig)) {
-            if (!group || typeof group !== "object") continue;
+        const entries: Array<[string, ProductPriceConfiguration[string]]> =
+            priceConfig instanceof Map
+                ? Array.from(
+                      (
+                          priceConfig as Map<
+                              string,
+                              ProductPriceConfiguration[string]
+                          >
+                      ).entries(),
+                  )
+                : Object.entries(priceConfig);
+
+        for (const [key, rawGroup] of entries) {
+            if (!rawGroup || typeof rawGroup !== "object") continue;
+            const maybeSubdoc = rawGroup as unknown as {
+                toObject?: (opts?: {
+                    flattenMaps?: boolean;
+                }) => ProductPriceConfiguration[string];
+            };
+            const group =
+                typeof maybeSubdoc.toObject === "function"
+                    ? maybeSubdoc.toObject({ flattenMaps: true })
+                    : rawGroup;
+            const rawOptions = group.availableOptions;
             serialized[key] = {
                 priceType: group.priceType,
                 availableOptions:
-                    group.availableOptions instanceof Map
-                        ? Object.fromEntries(group.availableOptions)
-                        : { ...group.availableOptions },
+                    rawOptions instanceof Map
+                        ? Object.fromEntries(rawOptions)
+                        : { ...(rawOptions ?? {}) },
             };
         }
         return serialized;
